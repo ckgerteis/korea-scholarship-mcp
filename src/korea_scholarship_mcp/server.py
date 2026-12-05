@@ -1,5 +1,5 @@
 """
-Korea Scholarship MCP Server (v0.7.0)
+Korea Scholarship MCP Server (v0.7.1)
 =====================================
 An MCP server for Korean-language scholarship: the Korea Citation Index (KCI,
 한국학술지인용색인, National Research Foundation of Korea) and Open Access Korea
@@ -35,6 +35,7 @@ is redacted from every diagnostic, error and receipt this server emits.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
@@ -61,12 +62,16 @@ KCI_API_KEY = os.environ.get("KCI_API_KEY", "")
 
 KCI_REST_URL = "https://open.kci.go.kr/po/openapi/openApiSearch.kci"
 KCI_OAI_URL = "https://open.kci.go.kr/oai/request"
-# The www host, not the bare domain: oak.go.kr publishes an A record but no AAAA, and
-# Windows getaddrinfo(AF_UNSPEC) fails the whole lookup with error 11002 (seen 5 Dec 2026).
+# The www host: the form the site itself links to. On 5 Dec 2026 every OAK call from
+# Windows failed to connect (getaddrinfo error 11002, a transient lookup failure) while
+# www answered. A recheck the same day found both names resolving to one IPv4 address,
+# neither with an AAAA record, and the handler slow (15-25 s) and dropping some TLS
+# handshakes on either name. So the host is not the cure; _get's retry is.
 # OAI identifiers stay oai:oak.go.kr:NNNN; they are names, not addresses.
 OAK_OAI_URL = "https://www.oak.go.kr/OAIHandler"
 
 TIMEOUT = 45.0
+RETRY_PAUSE = 1.0  # seconds before the one retry of a failed connection
 USER_AGENT = f"korea-scholarship-mcp/{__version__} (+https://www.christophergerteis.net)"
 
 KCI_ATTRIBUTION = (
@@ -163,19 +168,35 @@ def _safe_params(params: dict) -> dict:
 
 async def _get(url: str, params: dict) -> tuple[Optional[str], Optional[dict]]:
     """GET returning (text, error_diag)."""
-    try:
-        # follow_redirects stays OFF: the KCI key travels in the query string and
-        # httpx preserves the query across a redirect, so a 302 to any other host
-        # would re-send the credential to it. A redirect is reported, not chased.
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
-            resp = await client.get(url, params=params, headers={"User-Agent": USER_AGENT})
-    except Exception as exc:  # noqa: BLE001
-        return None, M.diag(
-            "error",
-            "TRANSPORT_ERROR",
-            f"Network error ({type(exc).__name__}).",
-            "Retry shortly. Korean government hosts occasionally refuse foreign traffic transiently.",
-        )
+    resp = None
+    for attempt in (1, 2):
+        try:
+            # follow_redirects stays OFF: the KCI key travels in the query string and
+            # httpx preserves the query across a redirect, so a 302 to any other host
+            # would re-send the credential to it. A redirect is reported, not chased.
+            async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
+                resp = await client.get(url, params=params, headers={"User-Agent": USER_AGENT})
+            break
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            # Failed before anything was sent (a lookup that did not answer, a dropped
+            # TLS handshake): safe and quick to try once more. A read timeout is not
+            # retried, since a second 45 s wait would outlast the client's patience.
+            if attempt == 1:
+                await asyncio.sleep(RETRY_PAUSE)
+                continue
+            return None, M.diag(
+                "error",
+                "TRANSPORT_ERROR",
+                f"Could not connect, twice ({type(exc).__name__}).",
+                "Retry shortly. Korean government hosts occasionally refuse foreign traffic transiently.",
+            )
+        except Exception as exc:  # noqa: BLE001
+            return None, M.diag(
+                "error",
+                "TRANSPORT_ERROR",
+                f"Network error ({type(exc).__name__}).",
+                "Retry shortly. Korean government hosts occasionally refuse foreign traffic transiently.",
+            )
     if resp.status_code in (301, 302, 303, 307, 308):
         return None, M.diag(
             "error",

@@ -9,14 +9,21 @@ file begins where the record is precise enough to be worth writing down.
 
 ## 0.7.1 — 2026-12-05
 
-**OAK reached through www.oak.go.kr.**
+**A failed connection is tried once more; OAK addressed as www.oak.go.kr.**
 
 - `oak_harvest`, `oak_record` and the OAK line of `korea_sources_status`
-  returned a ConnectError on Windows while the site was up. The bare domain
-  oak.go.kr has an A record and no AAAA, and `getaddrinfo(AF_UNSPEC)` fails
-  the whole lookup (error 11002). The handler is now addressed as
-  `https://www.oak.go.kr/OAIHandler`, which resolves both ways and answers
-  identically. OAI identifiers (`oai:oak.go.kr:NNNN`) are unchanged.
+  returned a ConnectError on Windows while the site was up (`getaddrinfo`
+  error 11002, a transient lookup failure). First read as a missing IPv6
+  record on the bare domain; a recheck the same day found oak.go.kr and
+  www.oak.go.kr resolving alike, to one IPv4 address, and the handler slow
+  (15-25 s) and dropping some TLS handshakes under either name. The fault is
+  intermittent, not a property of the host name.
+- Every request (KCI and OAK) is now tried a second time, after one second,
+  when the connection itself fails. A read timeout is not retried. The error
+  after two failures says "Could not connect, twice".
+- The OAK handler is addressed as `https://www.oak.go.kr/OAIHandler`, the
+  form the site links to. OAI identifiers (`oai:oak.go.kr:NNNN`) are
+  unchanged.
 
 ## 0.7.0 — 2026-10-30
 
