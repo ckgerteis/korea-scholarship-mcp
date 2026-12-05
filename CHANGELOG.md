@@ -7,6 +7,17 @@ the text and, where a version DOI exists, cited by it.
 Releases earlier than those below are on the repository's releases page; this
 file begins where the record is precise enough to be worth writing down.
 
+## 0.7.1 — 2026-12-05
+
+**OAK reached through www.oak.go.kr.**
+
+- `oak_harvest`, `oak_record` and the OAK line of `korea_sources_status`
+  returned a ConnectError on Windows while the site was up. The bare domain
+  oak.go.kr has an A record and no AAAA, and `getaddrinfo(AF_UNSPEC)` fails
+  the whole lookup (error 11002). The handler is now addressed as
+  `https://www.oak.go.kr/OAIHandler`, which resolves both ways and answers
+  identically. OAI identifiers (`oai:oak.go.kr:NNNN`) are unchanged.
+
 ## 0.7.0 — 2026-10-30
 
 **`dbpia_links`: DBpia addresses, with nothing sent to DBpia.**

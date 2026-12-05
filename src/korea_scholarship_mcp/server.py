@@ -51,7 +51,7 @@ except ModuleNotFoundError:  # mcp SDK 2.x removed mcp.server.fastmcp
 
 from . import mediation as M
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 
 # ==============================================================================
 # Configuration
@@ -61,7 +61,10 @@ KCI_API_KEY = os.environ.get("KCI_API_KEY", "")
 
 KCI_REST_URL = "https://open.kci.go.kr/po/openapi/openApiSearch.kci"
 KCI_OAI_URL = "https://open.kci.go.kr/oai/request"
-OAK_OAI_URL = "https://oak.go.kr/OAIHandler"
+# The www host, not the bare domain: oak.go.kr publishes an A record but no AAAA, and
+# Windows getaddrinfo(AF_UNSPEC) fails the whole lookup with error 11002 (seen 5 Dec 2026).
+# OAI identifiers stay oai:oak.go.kr:NNNN; they are names, not addresses.
+OAK_OAI_URL = "https://www.oak.go.kr/OAIHandler"
 
 TIMEOUT = 45.0
 USER_AGENT = f"korea-scholarship-mcp/{__version__} (+https://www.christophergerteis.net)"
