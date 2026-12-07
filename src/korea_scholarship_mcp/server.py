@@ -1,5 +1,5 @@
 """
-Korea Scholarship MCP Server (v0.7.1)
+Korea Scholarship MCP Server (v0.7.2)
 =====================================
 An MCP server for Korean-language scholarship: the Korea Citation Index (KCI,
 한국학술지인용색인, National Research Foundation of Korea) and Open Access Korea
@@ -52,7 +52,7 @@ except ModuleNotFoundError:  # mcp SDK 2.x removed mcp.server.fastmcp
 
 from . import mediation as M
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"
 
 # ==============================================================================
 # Configuration
@@ -798,10 +798,20 @@ def _not_protocol(expected: str, root) -> dict:
 
 
 def _is_oai(root, verbs: tuple[str, ...]) -> bool:
-    """An OAI-PMH response: the OAI-PMH root in its namespace, carrying the
-    verb's element or an <error>."""
-    return root.tag == f"{{{_OAI_NS}}}OAI-PMH" and any(
-        _ln(c) in verbs + ("error",) for c in root)
+    """An OAI-PMH response: the OAI-PMH root carrying the verb's element or an
+    <error> in the OAI-PMH namespace.
+
+    KCI's error responses declare the root itself with xmlns="" and put the
+    namespace on its children, so the root alone is not the test: until 0.7.2
+    an empty window (noRecordsMatch) was reported as a PARSE_ERROR that "is
+    not an empty result" (seen 4 Dec 2026). An un-namespaced root passes only
+    when a child is in the OAI-PMH namespace; an HTML page or another
+    vocabulary's <OAI-PMH> still does not.
+    """
+    wanted = {f"{{{_OAI_NS}}}{name}" for name in verbs + ("error",)}
+    if root.tag == f"{{{_OAI_NS}}}OAI-PMH":
+        return any(_ln(c) in verbs + ("error",) for c in root)
+    return root.tag == "OAI-PMH" and any(c.tag in wanted for c in root)
 
 
 def _oai_error(root) -> Optional[dict]:

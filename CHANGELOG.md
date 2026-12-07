@@ -7,6 +7,18 @@ the text and, where a version DOI exists, cited by it.
 Releases earlier than those below are on the repository's releases page; this
 file begins where the record is precise enough to be worth writing down.
 
+## 0.7.2 — 2026-12-07
+
+**An empty KCI window is reported as empty.**
+
+- `kci_harvest` answered a window with no records with `PARSE_ERROR`, "the
+  query was not answered; this is not an empty result". KCI had answered: an
+  OAI-PMH `noRecordsMatch`, in a response whose root element is declared
+  with `xmlns=""` while its children carry the OAI-PMH namespace. The root
+  test now accepts that form when a child is in the OAI-PMH namespace, and
+  the window is reported as `OAI_NO_RECORDS`. A page that is not OAI-PMH is
+  still a `PARSE_ERROR`.
+
 ## 0.7.1 — 2026-12-05
 
 **A failed connection is tried once more; OAK addressed as www.oak.go.kr.**
